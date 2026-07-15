@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peta Banjir Sungai Bangkong – Pontianak</title>
+  <meta name="description" content="Peta interaktif daerah rawan banjir di sepanjang Sungai Bangkong, Pontianak, Kalimantan Barat. Dibuat dalam rangka Kuliah Kerja Nyata (KKN) Universitas Muhammadiyah Pontianak." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue-dark:  #0a1628;
+      --blue-mid:   #0d2248;
+      --blue-light: #1a3a6e;
+      --accent:     #3b82f6;
+      --accent2:    #06b6d4;
+      --danger:     #ef4444;
+      --warning:    #f59e0b;
+      --safe:       #22c55e;
+      --glass:      rgba(255,255,255,0.06);
+      --glass-border: rgba(255,255,255,0.12);
+      --text:       #e2e8f0;
+      --text-muted: #94a3b8;
+    }
+
+    html, body { height: 100%; font-family: 'Plus Jakarta Sans', sans-serif; background: var(--blue-dark); color: var(--text); overflow: hidden; }
+
+    /* ── Header ── */
+    header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+      background: linear-gradient(135deg, rgba(10,22,40,0.97) 0%, rgba(13,34,72,0.97) 100%);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border);
+      padding: 0 20px;
+      height: 64px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 4px 30px rgba(0,0,0,0.4);
+    }
+    .header-brand { display: flex; align-items: center; gap: 12px; }
+    .header-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(59,130,246,0.4);
+    }
+    .header-title { font-size: 16px; font-weight: 700; line-height: 1.2; }
+    .header-subtitle { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+    .header-badge {
+      font-size: 11px; font-weight: 600; padding: 4px 12px; border-radius: 20px;
+      background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3);
+      color: var(--accent); letter-spacing: 0.5px;
+    }
+
+    /* ── Map ── */
+    #map {
+      position: fixed; top: 64px; left: 0; right: 0; bottom: 0;
+      z-index: 1;
+    }
+
+    /* ── Side Panel ── */
+    .side-panel {
+      position: fixed; top: 80px; left: 16px;
+      z-index: 900; width: 280px;
+      display: flex; flex-direction: column; gap: 12px;
+      max-height: calc(100vh - 96px); overflow-y: auto;
+      padding-bottom: 16px;
+      scrollbar-width: none;
+    }
+    .side-panel::-webkit-scrollbar { display: none; }
+
+    .card {
+      background: linear-gradient(135deg, rgba(13,34,72,0.92) 0%, rgba(10,22,40,0.92) 100%);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      animation: slideIn 0.4s ease forwards;
+    }
+    @keyframes slideIn { from { opacity:0; transform:translateX(-20px); } to { opacity:1; transform:translateX(0); } }
+
+    .card-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1.2px; color: var(--accent2); margin-bottom: 12px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .card-title::before { content:''; display:block; width:3px; height:14px; border-radius:2px; background: var(--accent2); }
+
+    /* stat row */
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-box {
+      background: var(--glass); border: 1px solid var(--glass-border);
+      border-radius: 10px; padding: 10px;
+      text-align: center;
+    }
+    .stat-num { font-size: 20px; font-weight: 800; line-height: 1; }
+    .stat-label { font-size: 10px; color: var(--text-muted); margin-top: 2px; font-weight: 500; }
+    .stat-num.red   { color: var(--danger); }
+    .stat-num.amber { color: var(--warning); }
+    .stat-num.green { color: var(--safe); }
+    .stat-num.blue  { color: var(--accent); }
+
+    /* legend */
+    .legend-item { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--glass-border); cursor: pointer; transition: opacity .2s; }
+    .legend-item:last-child { border-bottom: none; }
+    .legend-item:hover { opacity: 0.8; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .legend-name { font-size: 12px; font-weight: 600; flex: 1; }
+    .legend-desc { font-size: 10px; color: var(--text-muted); }
+
+    /* info items */
+    .info-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--glass-border); font-size: 12px; }
+    .info-row:last-child { border-bottom: none; }
+    .info-key { color: var(--text-muted); }
+    .info-val { font-weight: 600; text-align: right; }
+
+    /* ── Tooltip Override ── */
+    .leaflet-tooltip {
+      background: rgba(10,22,40,0.9) !important;
+      border: 1px solid var(--glass-border) !important;
+      color: var(--text) !important;
+      border-radius: 8px !important;
+      font-family: 'Plus Jakarta Sans', sans-serif !important;
+      font-size: 12px !important;
+      padding: 8px 12px !important;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4) !important;
+    }
+    .leaflet-tooltip::before { border-top-color: var(--glass-border) !important; }
+
+    /* ── Responsive ── */
+    @media (max-width: 600px) {
+      .side-panel { width: calc(100vw - 32px); }
+      .header-badge { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-brand">
+    <div class="header-icon">🌊</div>
+    <div>
+      <div class="header-title">Peta Banjir Sungai Bangkong</div>
+      <div class="header-subtitle">Pontianak, Kalimantan Barat</div>
+    </div>
+  </div>
+  <div class="header-badge">KKN UMPT 2026</div>
+</header>
+
+<div id="map"></div>
+
+<div class="side-panel">
+
+  <!-- Statistik -->
+  <div class="card">
+    <div class="card-title">📊 Ringkasan Banjir</div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-num red">4</div>
+        <div class="stat-label">Zona Tinggi</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num amber">5</div>
+        <div class="stat-label">Zona Sedang</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num green">3</div>
+        <div class="stat-label">Zona Rendah</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num blue">≈ 8 km</div>
+        <div class="stat-label">Panjang Sungai</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legenda -->
+  <div class="card">
+    <div class="card-title">🗺️ Legenda</div>
+    <div class="legend-item" onclick="toggleLayer('tinggi')">
+      <div class="legend-dot" style="background:#ef4444; box-shadow:0 0 8px rgba(239,68,68,0.6)"></div>
+      <div>
+        <div class="legend-name">Risiko Tinggi</div>
+        <div class="legend-desc">Banjir &gt; 1 meter, reguler</div>
+      </div>
+    </div>
+    <div class="legend-item" onclick="toggleLayer('sedang')">
+      <div class="legend-dot" style="background:#f59e0b; box-shadow:0 0 8px rgba(245,158,11,0.6)"></div>
+      <div>
+        <div class="legend-name">Risiko Sedang</div>
+        <div class="legend-desc">Banjir 0.5 – 1 meter</div>
+      </div>
+    </div>
+    <div class="legend-item" onclick="toggleLayer('rendah')">
+      <div class="legend-dot" style="background:#22c55e; box-shadow:0 0 8px rgba(34,197,94,0.6)"></div>
+      <div>
+        <div class="legend-name">Risiko Rendah</div>
+        <div class="legend-desc">Banjir &lt; 0.5 meter</div>
+      </div>
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#3b82f6; box-shadow:0 0 8px rgba(59,130,246,0.6)"></div>
+      <div>
+        <div class="legend-name">Aliran Sungai</div>
+        <div class="legend-desc">Sungai Bangkong</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Info -->
+  <div class="card">
+    <div class="card-title">ℹ️ Informasi</div>
+    <div class="info-row">
+      <span class="info-key">Lokasi</span>
+      <span class="info-val">Kota Pontianak</span>
+    </div>
+    <div class="info-row">
+      <span class="info-key">Provinsi</span>
+      <span class="info-val">Kalimantan Barat</span>
+    </div>
+    <div class="info-row">
+      <span class="info-key">Musim Hujan</span>
+      <span class="info-val">Okt – Mar</span>
+    </div>
+    <div class="info-row">
+      <span class="info-key">Sumber Data</span>
+      <span class="info-val">Survey KKN 2026</span>
+    </div>
+    <div class="info-row">
+      <span class="info-key">Dibuat oleh</span>
+      <span class="info-val">Afrian – KKN UMPT</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Inisialisasi Peta ──
+  const map = L.map('map', {
+    center: [-0.0271, 109.3425],
+    zoom: 14,
+    zoomControl: false
+  });
+
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+  // Base tile layer
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© <a href="https://carto.com/" style="color:#3b82f6">CARTO</a> | Peta Banjir Sungai Bangkong – KKN UMPT 2026',
+    maxZoom: 19
+  }).addTo(map);
+
+  // Warna zona
+  const COLORS = {
+    tinggi: { fill: '#ef4444', border: '#991b1b' },
+    sedang: { fill: '#f59e0b', border: '#92400e' },
+    rendah: { fill: '#22c55e', border: '#166534' }
+  };
+
+  function makeCircle(latlng, radius, level, name) {
+    const c  = COLORS[level];
+    const label = level === 'tinggi' ? 'Risiko Tinggi' : level === 'sedang' ? 'Risiko Sedang' : 'Risiko Rendah';
+    return L.circle(latlng, {
+      radius,
+      color: c.border,
+      weight: 1.5,
+      fillColor: c.fill,
+      fillOpacity: 0.35,
+      className: 'zone-' + level
+    })
+    .bindTooltip(
+      `<b>${name}</b><br><span style="color:${c.fill}">${label}</span><br>Radius: ±${radius} m`,
+      { sticky: true }
+    );
+  }
+
+  // ── Data Zona Banjir (survey lapangan) ──
+  const zonaData = {
+    tinggi: [
+      { ll: [-0.0310, 109.3370], r: 220, name: 'Jl. Gusti Hamzah – Pinggir Sungai' },
+      { ll: [-0.0255, 109.3395], r: 190, name: 'Kel. Sungai Bangkong Hulu' },
+      { ll: [-0.0240, 109.3448], r: 170, name: 'Kawasan Padat Penduduk Barat' },
+      { ll: [-0.0295, 109.3460], r: 200, name: 'Jl. Veteran – Bantaran Sungai' },
+    ],
+    sedang: [
+      { ll: [-0.0270, 109.3340], r: 200, name: 'Jl. Imam Bonjol Selatan' },
+      { ll: [-0.0320, 109.3420], r: 180, name: 'Kel. Benua Melayu Darat' },
+      { ll: [-0.0200, 109.3400], r: 160, name: 'Kamp. Baru – Tepi Kanal' },
+      { ll: [-0.0230, 109.3480], r: 175, name: 'Jl. Prof. M. Yamin' },
+      { ll: [-0.0350, 109.3390], r: 190, name: 'Kel. Sungai Bangkong Hilir' },
+    ],
+    rendah: [
+      { ll: [-0.0180, 109.3360], r: 180, name: 'Jl. Sultan Syahrir – Zona Penyangga' },
+      { ll: [-0.0330, 109.3500], r: 160, name: 'Kawasan Pinggiran Timur' },
+      { ll: [-0.0210, 109.3510], r: 150, name: 'Jl. Tanjungpura Bagian Utara' },
+    ]
+  };
+
+  // Simpan layer per kategori
+  const layers = { tinggi: [], sedang: [], rendah: [] };
+  const layerGroups = {};
+
+  for (const level in zonaData) {
+    const grp = L.layerGroup();
+    zonaData[level].forEach(z => {
+      const c = makeCircle(z.ll, z.r, level, z.name);
+      c.addTo(grp);
+      layers[level].push(c);
+    });
+    grp.addTo(map);
+    layerGroups[level] = grp;
+  }
+
+  // ── Aliran Sungai Bangkong ──
+  const sungaiCoords = [
+    [-0.0380, 109.3330],
+    [-0.0340, 109.3355],
+    [-0.0305, 109.3375],
+    [-0.0270, 109.3410],
+    [-0.0240, 109.3440],
+    [-0.0210, 109.3465],
+    [-0.0185, 109.3500],
+    [-0.0165, 109.3535]
+  ];
+
+  const sungai = L.polyline(sungaiCoords, {
+    color: '#3b82f6',
+    weight: 5,
+    opacity: 0.85,
+    lineCap: 'round',
+    lineJoin: 'round',
+    dashArray: null
+  })
+  .bindTooltip('<b>Sungai Bangkong</b><br>Aliran utama ± 8 km', { sticky: true })
+  .addTo(map);
+
+  // Efek kilap sungai
+  L.polyline(sungaiCoords, {
+    color: '#93c5fd',
+    weight: 2,
+    opacity: 0.5
+  }).addTo(map);
+
+  // ── Marker Penting ──
+  function makeIcon(emoji) {
+    return L.divIcon({
+      html: `<div style="
+        background: rgba(10,22,40,0.9); border:1px solid rgba(255,255,255,0.2);
+        border-radius:50%; width:34px; height:34px; display:flex; align-items:center;
+        justify-content:center; font-size:16px; box-shadow:0 4px 12px rgba(0,0,0,0.5);
+      ">${emoji}</div>`,
+      className: '',
+      iconSize: [34, 34],
+      iconAnchor: [17, 17]
+    });
+  }
+
+  L.marker([-0.0270, 109.3410], { icon: makeIcon('🏥') })
+    .bindTooltip('<b>Puskesmas Terdekat</b><br>Siaga banjir', { direction:'right' })
+    .addTo(map);
+
+  L.marker([-0.0300, 109.3380], { icon: makeIcon('⛑️') })
+    .bindTooltip('<b>Posko Banjir BPBD</b><br>Bantuan darurat', { direction:'right' })
+    .addTo(map);
+
+  L.marker([-0.0230, 109.3450], { icon: makeIcon('🏫') })
+    .bindTooltip('<b>SD N 23 – Titik Pengungsian</b>', { direction:'right' })
+    .addTo(map);
+
+  // ── Toggle Layer ──
+  function toggleLayer(level) {
+    const grp = layerGroups[level];
+    if (map.hasLayer(grp)) {
+      map.removeLayer(grp);
+    } else {
+      map.addLayer(grp);
+    }
+  }
+
+  // Scale control
+  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+</script>
+</body>
+</html>

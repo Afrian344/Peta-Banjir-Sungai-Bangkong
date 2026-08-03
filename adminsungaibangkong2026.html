@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peta Rawan Banjir — Kelurahan Sungai Bangkong</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <style>
+    :root {
+      --sungai: #0e7490;
+      --sungai-deep: #0c4a5e;
+      --tanah: #f4efe6;
+      --tanah-card: #ffffff;
+      --ink: #1c1f1d;
+      --ink-soft: #5b625f;
+      --hijau: #3f7d5c;
+      --kuning: #d6a324;
+      --merah: #c1502e;
+      --garis: #e2dccd;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      background: var(--tanah);
+      color: var(--ink);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-height: 560px;
+    }
+
+    header {
+      padding: 16px 20px;
+      background: linear-gradient(120deg, var(--sungai-deep), var(--sungai));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      box-shadow: 0 2px 10px rgba(12, 74, 94, 0.25);
+      z-index: 10;
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      opacity: .85;
+      font-weight: 600;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: .01em;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #7ee787;
+      box-shadow: 0 0 0 0 rgba(126, 231, 135, .6);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(126, 231, 135, .55);
+      }
+
+      70% {
+        box-shadow: 0 0 0 7px rgba(126, 231, 135, 0);
+      }
+
+      100% {
+        box-shadow: 0 0 0 0 rgba(126, 231, 135, 0);
+      }
+    }
+
+    .body-row {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+
+    #map {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .panel {
+      width: 320px;
+      flex-shrink: 0;
+      background: var(--tanah-card);
+      border-left: 1px solid var(--garis);
+      padding: 18px 18px 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: .09em;
+      color: var(--ink-soft);
+      margin: 0 0 8px;
+      font-weight: 700;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat {
+      background: var(--tanah);
+      border: 1px solid var(--garis);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .stat .num {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .stat .lbl {
+      font-size: 11px;
+      color: var(--ink-soft);
+      margin-top: 4px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--garis);
+    }
+
+    .legend-item:last-child {
+      border-bottom: none;
+    }
+
+    .swatch {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .06);
+    }
+
+    .report-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .report-card {
+      border: 1px solid var(--garis);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      font-size: 12.5px;
+      background: var(--tanah);
+    }
+
+    .report-card .loc {
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .report-card .meta {
+      color: var(--ink-soft);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-top: 6px;
+      color: #fff;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .action-btn {
+      flex: 1;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+
+    .action-btn:hover {
+      opacity: .85;
+    }
+
+    .action-btn:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .action-resolve {
+      background: var(--hijau);
+      color: #fff;
+    }
+
+    .action-delete {
+      background: transparent;
+      color: var(--merah);
+      border: 1px solid var(--merah) !important;
+    }
+
+    .popup-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .popup-actions button {
+      flex: 1;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .empty {
+      font-size: 13px;
+      color: var(--ink-soft);
+      line-height: 1.5;
+      background: var(--tanah);
+      border: 1px dashed var(--garis);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .footer-note {
+      font-size: 11px;
+      color: var(--ink-soft);
+      line-height: 1.5;
+      padding-top: 4px;
+      border-top: 1px solid var(--garis);
+    }
+
+    .refresh-btn {
+      border: none;
+      background: var(--sungai);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 9px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .refresh-btn:hover {
+      background: var(--sungai-deep);
+    }
+
+    .leaflet-popup-content {
+      font-size: 13px;
+    }
+
+    @media (max-width: 760px) {
+      .body-row {
+        flex-direction: column;
+      }
+
+      .panel {
+        width: auto;
+        border-left: none;
+        border-top: 1px solid var(--garis);
+        max-height: 44vh;
+      }
+
+      #map {
+        flex: 1 1 46vh;
+      }
+
+      h1 {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <header>
+      <div class="title-block">
+        <span class="eyebrow">KKN &middot; Kelurahan Sungai Bangkong &middot; Pontianak Kota</span>
+        <h1>Peta Rawan Banjir</h1>
+      </div>
+      <div class="status-pill"><span class="dot"></span><span id="status-text">Menyambungkan ke data...</span></div>
+    </header>
+
+    <div class="body-row">
+      <div id="map"></div>
+      <div class="panel">
+        <div>
+          <h2>Ringkasan</h2>
+          <div class="stat-grid">
+            <div class="stat">
+              <div class="num" id="stat-total">0</div>
+              <div class="lbl">Total laporan</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="stat-parah">0</div>
+              <div class="lbl">Genangan &gt;30cm</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2>Legenda</h2>
+          <div class="legend-item"><span class="swatch" style="background:var(--hijau)"></span> Ringan (&lt;10cm)</div>
+          <div class="legend-item"><span class="swatch" style="background:var(--kuning)"></span> Sedang (10&ndash;30cm)
+          </div>
+          <div class="legend-item"><span class="swatch" style="background:var(--merah)"></span> Parah (&gt;30cm)</div>
+        </div>
+
+        <div style="flex:1; min-height:0; display:flex; flex-direction:column;">
+          <h2>Laporan terbaru</h2>
+          <div class="report-list" id="report-list">
+            <div class="empty">Belum ada laporan masuk, atau data belum tersambung. Tempel URL Apps Script kamu di
+              bagian atas file ini.</div>
+          </div>
+        </div>
+
+        <button class="refresh-btn" onclick="loadData()">Muat ulang data</button>
+        <div class="footer-note">Data diambil otomatis dari Google Form warga via Google Apps Script. Halaman ini
+          refresh sendiri tiap 3 menit.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       GANTI URL DI BAWAH INI dengan URL Web App Apps Script kamu
+       Contoh: "https://script.google.com/macros/s/AKfycbx.../exec"
+       ============================================================ */
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby01ra2zj2WKvGOj039uujrNuh17Z40BaLt7Zirl32o7k9Y7PAOqA1FubbksoJYrOJCnQ/exec";
+
+    // Titik tengah default: sekitar Kelurahan Sungai Bangkong, Pontianak
+    const map = L.map('map', { zoomControl: true }).setView([-0.0453, 109.3378], 15);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    let markersLayer = L.layerGroup().addTo(map);
+
+    function levelInfo(level) {
+      const v = (level || "").toLowerCase();
+      if (v.includes(">50") || v.includes(">30") || v.includes("parah")) {
+        return { color: "#c1502e", label: "Parah", radius: 11 };
+      }
+      if (v.includes("10-30") || v.includes("sedang")) {
+        return { color: "#d6a324", label: "Sedang", radius: 9 };
+      }
+      return { color: "#3f7d5c", label: "Ringan", radius: 7 };
+    }
+
+    function parseLatLng(locString) {
+      // Coba tangkap format "lat, lng" dari kolom lokasi (share location Google Maps)
+      if (!locString) return null;
+      const match = String(locString).match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);
+      if (!match) return null;
+      return [parseFloat(match[1]), parseFloat(match[2])];
+    }
+
+    function setStatus(text, ok) {
+      document.getElementById('status-text').textContent = text;
+      document.querySelector('.dot').style.background = ok ? '#7ee787' : '#f2b8b5';
+    }
+
+    async function loadData() {
+      setStatus("Memuat data...", true);
+      try {
+        const res = await fetch(SCRIPT_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("Gagal ambil data");
+        const rows = await res.json();
+        render(rows);
+        setStatus("Tersambung • diperbarui " + new Date().toLocaleTimeString('id-ID'), true);
+      } catch (err) {
+        console.error(err);
+        setStatus("Belum tersambung — cek URL Apps Script", false);
+      }
+    }
+
+    function render(rows) {
+      markersLayer.clearLayers();
+      const listEl = document.getElementById('report-list');
+      listEl.innerHTML = "";
+
+      if (!rows || rows.length === 0) {
+        listEl.innerHTML = '<div class="empty">Belum ada laporan masuk.</div>';
+        document.getElementById('stat-total').textContent = "0";
+        document.getElementById('stat-parah').textContent = "0";
+        return;
+      }
+
+      let parahCount = 0;
+      const recent = rows.slice(-8).reverse();
+
+      rows.forEach(row => {
+        const lokasiKey = Object.keys(row).find(k => /lokasi/i.test(k));
+        const tinggiKey = Object.keys(row).find(k => /tinggi|genangan/i.test(k));
+        const tanggalKey = Object.keys(row).find(k => /tanggal/i.test(k));
+        const rtKey = Object.keys(row).find(k => /rt\/?rw/i.test(k));
+
+        const latlng = parseLatLng(row[lokasiKey]);
+        const info = levelInfo(row[tinggiKey]);
+        const rowId = row["_row"];
+        if (info.label === "Parah") parahCount++;
+
+        if (latlng) {
+          const marker = L.circleMarker(latlng, {
+            radius: info.radius,
+            fillColor: info.color,
+            color: "#fff",
+            weight: 2,
+            fillOpacity: 0.85
+          }).addTo(markersLayer);
+
+          const popupDiv = document.createElement('div');
+          popupDiv.innerHTML =
+            `<strong>${row[rtKey] || "RT/RW tidak diisi"}</strong><br>` +
+            `Tingkat: <span style="color:${info.color}; font-weight:700;">${info.label}</span><br>` +
+            `Tanggal: ${row[tanggalKey] || "-"}` +
+            `<div class="popup-actions">
+              <a href="https://www.google.com/maps?q=${latlng[0]},${latlng[1]}" target="_blank" rel="noopener" style="background:var(--sungai);color:#fff;text-decoration:none;text-align:center;flex:1;font-size:11px;font-weight:700;padding:6px 8px;border-radius:6px;">Buka di Maps</a>
+            </div>
+            <div class="popup-actions">
+              <button style="background:var(--hijau);color:#fff;" data-action="resolve" data-row="${rowId}">Tandai Selesai</button>
+              <button style="background:var(--merah);color:#fff;" data-action="delete" data-row="${rowId}">Hapus</button>
+            </div>`;
+
+          popupDiv.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => handleAction(btn.dataset.action, btn.dataset.row, marker));
+          });
+
+          marker.bindPopup(popupDiv);
+        }
+      });
+
+      document.getElementById('stat-total').textContent = rows.length;
+      document.getElementById('stat-parah').textContent = parahCount;
+
+      recent.forEach(row => {
+        const lokasiKey = Object.keys(row).find(k => /lokasi/i.test(k));
+        const tinggiKey = Object.keys(row).find(k => /tinggi|genangan/i.test(k));
+        const tanggalKey = Object.keys(row).find(k => /tanggal/i.test(k));
+        const rtKey = Object.keys(row).find(k => /rt\/?rw/i.test(k));
+        const info = levelInfo(row[tinggiKey]);
+        const rowId = row["_row"];
+
+        const card = document.createElement('div');
+        card.className = 'report-card';
+        card.innerHTML = `
+      <div class="loc">${row[rtKey] || "RT/RW tidak diisi"}</div>
+      <div class="meta">${row[tanggalKey] || "Tanggal tidak diisi"}</div>
+      <span class="badge" style="background:${info.color}">${info.label}</span>
+      <div class="card-actions">
+        <button class="action-btn action-resolve" data-action="resolve" data-row="${rowId}">Tandai Selesai</button>
+        <button class="action-btn action-delete" data-action="delete" data-row="${rowId}">Hapus</button>
+      </div>
+    `;
+        card.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => handleAction(btn.dataset.action, btn.dataset.row));
+        });
+        listEl.appendChild(card);
+      });
+    }
+
+    async function handleAction(action, rowId, marker) {
+      const confirmMsg = action === "delete"
+        ? "Yakin hapus laporan ini secara permanen dari data?"
+        : "Tandai laporan ini sebagai sudah teratasi?";
+      if (!confirm(confirmMsg)) return;
+
+      const label = action === "delete" ? "Menghapus..." : "Menyimpan...";
+      setStatus(label, true);
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          // text/plain menghindari CORS preflight yang sering gagal di Apps Script
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action, row: rowId })
+        });
+        const result = await res.json();
+        if (!result.ok) throw new Error(result.error || "Gagal memproses");
+
+        if (marker) map.closePopup();
+        await loadData(); // muat ulang supaya sinkron dengan sheet
+      } catch (err) {
+        console.error(err);
+        setStatus("Gagal menyimpan perubahan — coba lagi", false);
+      }
+    }
+
+    loadData();
+    setInterval(loadData, 3 * 60 * 1000); // auto-refresh tiap 3 menit
+  </script>
+</body>
+
+</html>

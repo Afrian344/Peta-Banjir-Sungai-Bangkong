@@ -221,6 +221,59 @@
       color: #fff;
     }
 
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .action-btn {
+      flex: 1;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+
+    .action-btn:hover {
+      opacity: .85;
+    }
+
+    .action-btn:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .action-resolve {
+      background: var(--hijau);
+      color: #fff;
+    }
+
+    .action-delete {
+      background: transparent;
+      color: var(--merah);
+      border: 1px solid var(--merah) !important;
+    }
+
+    .popup-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .popup-actions button {
+      flex: 1;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
     .empty {
       font-size: 13px;
       color: var(--ink-soft);
@@ -410,6 +463,7 @@
 
         const latlng = parseLatLng(row[lokasiKey]);
         const info = levelInfo(row[tinggiKey]);
+        const rowId = row["_row"];
         if (info.label === "Parah") parahCount++;
 
         if (latlng) {
@@ -421,11 +475,24 @@
             fillOpacity: 0.85
           }).addTo(markersLayer);
 
-          marker.bindPopup(
+          const popupDiv = document.createElement('div');
+          popupDiv.innerHTML =
             `<strong>${row[rtKey] || "RT/RW tidak diisi"}</strong><br>` +
             `Tingkat: <span style="color:${info.color}; font-weight:700;">${info.label}</span><br>` +
-            `Tanggal: ${row[tanggalKey] || "-"}`
-          );
+            `Tanggal: ${row[tanggalKey] || "-"}` +
+            `<div class="popup-actions">
+              <a href="https://www.google.com/maps?q=${latlng[0]},${latlng[1]}" target="_blank" rel="noopener" style="background:var(--sungai);color:#fff;text-decoration:none;text-align:center;flex:1;font-size:11px;font-weight:700;padding:6px 8px;border-radius:6px;">Buka di Maps</a>
+            </div>
+            <div class="popup-actions">
+              <button style="background:var(--hijau);color:#fff;" data-action="resolve" data-row="${rowId}">Tandai Selesai</button>
+              <button style="background:var(--merah);color:#fff;" data-action="delete" data-row="${rowId}">Hapus</button>
+            </div>`;
+
+          popupDiv.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => handleAction(btn.dataset.action, btn.dataset.row, marker));
+          });
+
+          marker.bindPopup(popupDiv);
         }
       });
 
@@ -438,6 +505,7 @@
         const tanggalKey = Object.keys(row).find(k => /tanggal/i.test(k));
         const rtKey = Object.keys(row).find(k => /rt\/?rw/i.test(k));
         const info = levelInfo(row[tinggiKey]);
+        const rowId = row["_row"];
 
         const card = document.createElement('div');
         card.className = 'report-card';
@@ -445,9 +513,43 @@
       <div class="loc">${row[rtKey] || "RT/RW tidak diisi"}</div>
       <div class="meta">${row[tanggalKey] || "Tanggal tidak diisi"}</div>
       <span class="badge" style="background:${info.color}">${info.label}</span>
+      <div class="card-actions">
+        <button class="action-btn action-resolve" data-action="resolve" data-row="${rowId}">Tandai Selesai</button>
+        <button class="action-btn action-delete" data-action="delete" data-row="${rowId}">Hapus</button>
+      </div>
     `;
+        card.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => handleAction(btn.dataset.action, btn.dataset.row));
+        });
         listEl.appendChild(card);
       });
+    }
+
+    async function handleAction(action, rowId, marker) {
+      const confirmMsg = action === "delete"
+        ? "Yakin hapus laporan ini secara permanen dari data?"
+        : "Tandai laporan ini sebagai sudah teratasi?";
+      if (!confirm(confirmMsg)) return;
+
+      const label = action === "delete" ? "Menghapus..." : "Menyimpan...";
+      setStatus(label, true);
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          // text/plain menghindari CORS preflight yang sering gagal di Apps Script
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action, row: rowId })
+        });
+        const result = await res.json();
+        if (!result.ok) throw new Error(result.error || "Gagal memproses");
+
+        if (marker) map.closePopup();
+        await loadData(); // muat ulang supaya sinkron dengan sheet
+      } catch (err) {
+        console.error(err);
+        setStatus("Gagal menyimpan perubahan — coba lagi", false);
+      }
     }
 
     loadData();
